@@ -19,7 +19,7 @@ input,textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--l
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2800)};
-const T={stats:{l:'방문 통계',v:1},notices:{l:'공지사항',n:1},scholars:{l:'장학생',c:[['name','성명'],['phone','전화번호'],['sport','종목'],['amount','장학금액',1],['note','비고']]},
+const T={stats:{l:'방문 통계',v:1},notices:{l:'공지사항',n:1},scholars:{l:'장학생',c:[['name','성명'],['address','주소'],['affiliation','소속'],['phone','전화번호'],['amount','장학금액',1],['note','비고']]},
  donors:{l:'후원회원',c:[['name','성명'],['phone','전화번호'],['amount','후원액',1],['note','비고']]},
  stories:{l:'활동스토리',p:1},files:{l:'자료실',p:1}};
 let sb;
@@ -41,10 +41,10 @@ const fmtP=v=>{let d=String(v??'').replace(/\D/g,'').slice(0,11);
  if(d.length===10)return d.replace(/(\d{3})(\d{3})(\d{4})/,'$1-$2-$3');
  return d.replace(/(\d{3})(\d{4})(\d{0,4})/,'$1-$2-$3').replace(/-$/,'')};
 document.addEventListener('input',e=>{const t=e.target,f=t.dataset&&t.dataset.f;if(f==='p')t.value=fmtP(t.value);else if(f==='m')t.value=fmtM(t.value)});
-async function grid(k){const c=T[k].c,{data,error}=await sb.from(k).select('*').order('id');if(error)return toast(error.message);
+async function grid(k){const c=T[k].c,{data,error}=await sb.from(k).select('*').order('id');if(error)return toast(error.message);if(k==='scholars')_S=data;
  const inp=(x,v,id)=>{const f=x[0]==='phone'?'p':x[2]?'m':'';return `<input ${id?`id="n_${x[0]}"`:`data-k="${x[0]}" value="${esc(f==='p'?fmtP(v):f==='m'?fmtM(v):v)}"`} ${f?`data-f="${f}" inputmode="${f==='p'?'tel':'numeric'}" ${f==='p'?'maxlength="13" placeholder="010-0000-0000"':'placeholder="0"'}`:''}>`};
  const am=c.find(x=>x[2]),sum=data.reduce((a,r)=>a+(+r[am[0]]||0),0);
- $('#view').innerHTML=`<div class="bar"><b>${T[k].l} 관리 · 총 ${data.length}명 · ${am[1]} 합계 ${sum.toLocaleString()}원</b><button onclick="csv('${k}')">엑셀(CSV) 내려받기</button></div><div class="scroll"><table class="g"><thead><tr><th>NO</th>${c.map(x=>`<th>${x[1]}</th>`).join('')}<th></th></tr></thead><tbody>
+ $('#view').innerHTML=`<div class="bar"><b>${T[k].l} 관리 · 총 ${data.length}명 · ${am[1]} 합계 ${sum.toLocaleString()}원</b><span class="btns">${k==='scholars'?'<button class="p" onclick="document.getElementById(\'xf2\').click()">📥 엑셀 가져오기</button><input type="file" id="xf2" accept=".xlsx,.xls" style="display:none" onchange="impFileS(this)">':''}<button onclick="csv('${k}')">엑셀(CSV) 내려받기</button></span></div><div id="imp"></div><div class="scroll"><table class="g"><thead><tr><th>NO</th>${c.map(x=>`<th>${x[1]}</th>`).join('')}<th></th></tr></thead><tbody>
  <tr class="new"><td>＋</td>${c.map(x=>`<td>${inp(x,'',1)}</td>`).join('')}<td><button class="p" onclick="add('${k}')">추가</button></td></tr>
  ${data.map((r,i)=>`<tr data-id="${r.id}"><td>${i+1}</td>${c.map(x=>`<td>${inp(x,r[x[0]])}</td>`).join('')}<td style="white-space:nowrap"><button onclick="save(this,'${k}')">저장</button> <button class="d" onclick="del('${k}',${r.id})">삭제</button></td></tr>`).join('')}</tbody></table></div>`}
 const val=(x,v)=>x[2]?(parseInt(String(v).replace(/\D/g,''),10)||0):x[0]==='phone'?(fmtP(v)||null):v.trim()||null;
@@ -112,6 +112,34 @@ async function doImp(){if(!_imp)return;const mode=document.querySelector('input[
   for(let i=0;i<ups.length;i+=200){const {error}=await sb.from('donors').upsert(ups.slice(i,i+200));if(error)throw error}
   toast(`완료: 새로 추가 ${ins.length}명, 갱신 ${ups.length}명`);_imp=null;donors()}
  catch(e){toast('실패: '+e.message)}}
+
+/* ===== 장학생: 엑셀 가져오기 (NO, 성명, 주소, 소속, 전화번호, 금액, 비고) ===== */
+let _S=[],_impS=null;
+async function impFileS(inp){const f=inp.files[0];inp.value='';if(!f)return;
+ try{await xl();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  const hi=rows.findIndex((r,i)=>i<20&&r.some(c=>['성명','이름'].includes(String(c).trim())));if(hi<0)return toast('엑셀 첫 줄에서 "성명" 항목을 찾지 못했습니다. 항목 이름이 있는지 확인하세요.');
+  const MAP={'성명':'name','이름':'name','주소':'address','소속':'affiliation','학교':'affiliation','전화번호':'phone','연락처':'phone','휴대폰':'phone','금액':'amount','장학금액':'amount','장학금':'amount','비고':'note'},col={};
+  rows[hi].forEach((h,i)=>{const k=MAP[String(h==null?'':h).trim()];if(k&&!(k in col))col[k]=i});
+  const recs=[];let skip=0;
+  for(const r of rows.slice(hi+1)){if(r.every(c=>String(c).trim()===''))continue;const g=k=>k in col?r[col[k]]:'',name=ct(g('name'));if(!name){skip++;continue}
+   const x={name};let ph=g('phone');ph=typeof ph==='number'?String(ph):ct(ph);if(/^1\d{9}$/.test(ph))ph='0'+ph;
+   if('address' in col)x.address=ct(g('address'))||null;if('affiliation' in col)x.affiliation=ct(g('affiliation'))||null;if('phone' in col)x.phone=fmtP(ph)||null;if('note' in col)x.note=ct(g('note'))||null;
+   if('amount' in col){const a=g('amount');if(typeof a==='number')x.amount=Math.round(a);else if(ct(a)!=='')x.amount=pn(a)}
+   recs.push(x)}
+  _impS={recs};
+  $('#imp').innerHTML=`<div class="impbox"><b>가져올 내용 확인</b><p>${recs.length}명 · 금액 합계 ${(fmtM(recs.reduce((a,r)=>a+(r.amount||0),0))||0)}원${skip?` · 성명이 없어 건너뛴 줄 ${skip}개`:''}</p>
+  <div class="scroll"><table class="g" style="min-width:460px"><thead><tr><th>성명</th><th>소속</th><th>전화번호</th><th>금액</th></tr></thead><tbody>${recs.slice(0,6).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.affiliation||'')}</td><td>${esc(r.phone||'')}</td><td>${fmtM(r.amount)||0}</td></tr>`).join('')}</tbody></table></div>${recs.length>6?`<small>… 외 ${recs.length-6}명</small>`:''}
+  <div class="f" style="margin-top:12px"><label><input type="radio" name="im" value="merge" checked> 엑셀 기준으로 갱신 (같은 성명·전화번호는 엑셀 값으로 덮어쓰고, 새 사람은 추가)</label><label><input type="radio" name="im" value="replace"> 기존 명단을 모두 지우고 엑셀 내용으로 교체</label><div><button class="p" onclick="doImpS()">가져오기</button> <button onclick="document.getElementById('imp').innerHTML='';_impS=null">취소</button></div></div></div>`}
+ catch(e){toast('엑셀을 읽지 못했습니다: '+e.message)}}
+async function doImpS(){if(!_impS)return;const mode=document.querySelector('input[name=im]:checked').value,recs=_impS.recs;
+ if(mode==='replace'&&!confirm('기존 장학생 명단이 모두 삭제되고 엑셀 내용으로 바뀝니다. 계속할까요?'))return;toast('가져오는 중입니다...');
+ try{const ins=[],ups=[];
+  if(mode==='replace'){const {error}=await sb.from('scholars').delete().gte('id',0);if(error)throw error;recs.forEach(r=>ins.push(r))}
+  else{const map=new Map(_S.map(r=>[kk(r),r]));recs.forEach(r=>{const e=map.get(kk(r))||(!r.phone&&_S.find(x=>x.name===r.name));if(!e)return ins.push(r);const p={};Object.keys(r).forEach(k=>{if(r[k]!=null)p[k]=r[k]});ups.push(Object.assign({},e,p))})}
+  for(let i=0;i<ins.length;i+=200){const {error}=await sb.from('scholars').insert(ins.slice(i,i+200));if(error)throw error}
+  for(let i=0;i<ups.length;i+=200){const {error}=await sb.from('scholars').upsert(ups.slice(i,i+200));if(error)throw error}
+  toast(`완료: 새로 추가 ${ins.length}명, 갱신 ${ups.length}명`);_impS=null;grid('scholars')}
+ catch(e){toast(/address|affiliation|schema|column/.test(e.message)?'먼저 Supabase에서 장학생 열 추가 SQL을 실행하세요':'실패: '+e.message)}}
 
 let _P={},_ph=[],_edit=null;
 const photosOf=r=>(r.photos&&r.photos.length)?r.photos:(r.file_path?[{path:r.file_path,url:r.file_url}]:[]);
