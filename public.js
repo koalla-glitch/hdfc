@@ -1,11 +1,27 @@
 /* story.html, archive.html 에서 관리자가 올린 내용을 불러와 보여줍니다. 불러오는 동안에는 회색 자리표시가 보입니다. */
 (async()=>{const el=document.getElementById('dyn');if(!el)return;const MSG=t=>{el.innerHTML='<p style="color:var(--mute);padding:8px 4px">'+t+'</p>'};if(!window.CFG||!CFG.url||typeof supabase==='undefined')return MSG('등록된 게시물이 없습니다.');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const sb=supabase.createClient(new URL(CFG.url.trim()).origin,CFG.key.trim()),k=el.dataset.kind,{data,error}=await sb.from(k).select('*').order('id',{ascending:false});
+const sb=supabase.createClient(new URL(CFG.url.trim()).origin,CFG.key.trim()),k=el.dataset.kind,{data,error}=await sb.from(k==='files'?'files_public':k).select('*').order('id',{ascending:false});
 if(error)return MSG('목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');const d=r=>r.created_at.slice(0,10).replace(/-/g,'.');
 if(!data.length){el.innerHTML='<p style="color:var(--mute)">등록된 게시물이 없습니다.</p>';return}
 if(k==='notices'){data.sort((a,b)=>(b.pinned-a.pinned)||(b.id-a.id));el.innerHTML=data.map(r=>`<details><summary><span>${r.pinned?'📌 ':''}${esc(r.title)}</span><time>${d(r)}</time></summary><div class="nb">${esc(r.body)}</div></details>`).join('');return}
-if(k==='files'){el.innerHTML=`<table><thead><tr><th>번호</th><th>제목</th><th>등록일</th><th>파일</th></tr></thead><tbody>${data.map((r,i)=>`<tr><td>${data.length-i}</td><td>${esc(r.title)}</td><td>${d(r)}</td><td><a class="dl" href="${esc(r.file_url)}" download="${esc(r.file_name)}" target="_blank">다운로드</a></td></tr>`).join('')}</tbody></table>`;return}
+if(k==='files'){const fs=document.createElement('style');fs.textContent=`.lk-ic{display:inline-block;vertical-align:-3px;margin-right:6px}.dl.lk{background:none;border:1.5px solid #e53935;color:#e53935;cursor:pointer}
+#pwd{margin:auto;border:0;border-radius:22px;padding:26px 24px;width:min(92vw,380px);background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45)}#pwd::backdrop{background:rgba(4,23,13,.62);backdrop-filter:blur(3px)}
+#pwd .pt{font-weight:900;font-size:19px;display:flex;align-items:center}#pwd p{margin:10px 0 0;line-height:1.6;color:var(--mute);font-size:14.5px}
+#pwd input{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);margin:14px 0 6px;box-sizing:border-box}#pwd .er{color:#e53935;font-size:13.5px;min-height:20px}
+#pwd .bt{display:flex;gap:10px;margin-top:10px}#pwd button,#pwd .go{flex:1;text-align:center;font:inherit;font-weight:700;font-size:14.5px;padding:11px 8px;border-radius:99px;cursor:pointer;border:1.5px solid var(--green);background:none;color:var(--green);text-decoration:none}#pwd .ok,#pwd .go{background:var(--green);color:#fff}`;document.head.appendChild(fs);
+ const LK='<svg class="lk-ic" viewBox="0 0 24 24" width="16" height="16" fill="#e53935" aria-label="비공개"><path d="M17 8V7a5 5 0 0 0-10 0v1H5v13h14V8h-2zm-8-1a3 3 0 0 1 6 0v1H9V7zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>';
+ el.innerHTML=`<table><thead><tr><th>번호</th><th>제목</th><th>등록일</th><th>파일</th></tr></thead><tbody>${data.map((r,i)=>`<tr><td>${data.length-i}</td><td>${r.locked?LK:''}${esc(r.title)}</td><td>${d(r)}</td><td>${r.locked?`<a class="dl lk" href="#" data-id="${r.id}" data-t="${esc(r.title)}">비밀번호 입력</a>`:`<a class="dl" href="${esc(r.file_url)}" download="${esc(r.file_name)}" target="_blank">다운로드</a>`}</td></tr>`).join('')}</tbody></table>`;
+ const g=document.createElement('dialog');g.id='pwd';document.body.appendChild(g);g.addEventListener('click',e=>{if(e.target===g)g.close()});
+ el.querySelectorAll('.lk').forEach(a=>a.onclick=e=>{e.preventDefault();const id=+a.dataset.id;
+  g.innerHTML=`<div class="pt">${LK}비공개 자료</div><p>‘${esc(a.dataset.t)}’은(는) 비밀번호가 필요한 자료입니다.</p><input type="password" id="pwi" autocomplete="off" placeholder="비밀번호"><div class="er"></div><div class="bt"><button class="c">취소</button><button class="ok">확인</button></div>`;
+  const inp=g.querySelector('#pwi'),er=g.querySelector('.er'),go=async()=>{const v=inp.value;if(!v){er.textContent='비밀번호를 입력하세요.';return}er.textContent='확인 중...';
+   const {data:u,error:ex}=await sb.rpc('unlock_file',{p_id:id,p_pw:v});
+   if(ex){er.textContent=/too_many/.test(ex.message)?'비밀번호를 너무 여러 번 틀렸습니다. 10분 뒤에 다시 시도해 주세요.':'확인하지 못했습니다. 잠시 후 다시 시도해 주세요.';return}
+   if(!u){er.textContent='비밀번호가 맞지 않습니다.';inp.select();return}
+   g.innerHTML=`<div class="pt">${LK}확인되었습니다</div><p>아래 버튼을 눌러 자료를 열거나 내려받으세요.</p><div class="bt" style="margin-top:18px"><button class="c">닫기</button><a class="go" href="${esc(u)}" target="_blank" rel="noopener">자료 열기</a></div>`;g.querySelector('.c').onclick=()=>g.close()};
+  g.querySelector('.ok').onclick=go;g.querySelector('.c').onclick=()=>g.close();inp.onkeydown=e=>{if(e.key==='Enter')go()};g.showModal();inp.focus()});
+ return}
 const st=document.createElement('style');st.textContent=`
 .story .thumb{height:auto!important;aspect-ratio:4/3;position:relative;overflow:hidden;background:var(--bg2)!important;display:block!important}
 .story .thumb:before{content:"";position:absolute;inset:-20px;background:var(--ph) center/cover;filter:blur(18px) brightness(.92)}
