@@ -57,22 +57,22 @@ async function csv(k){const {data}=await sb.from(k).select('*').order('id'),c=T[
  const rows=[['NO',...c.map(x=>x[1])],...data.map((r,i)=>[i+1,...c.map(x=>r[x[0]]??'')])].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows],{type:'text/csv'}));a.download=T[k].l+'.csv';a.click()}
 /* ===== 후원회원: 월별 후원금 · 엑셀 가져오기 ===== */
-let _D=[],_xm=[],_imp=null;
+let _D=[],_ord=[],_imp=null;
 const BASE=[['name','성명','w-s'],['address','주소','w-l'],['job','직업','w-s'],['phone','전화번호','w-m'],['member_type','회원여부','w-t']];
 const sumM=m=>Object.values(m||{}).reduce((a,v)=>a+(+v||0),0),pn=v=>parseInt(String(v).replace(/\D/g,''),10)||0;
 const mkey=v=>{if(v instanceof Date)return String(v.getFullYear()%100).padStart(2,'0')+'.'+String(v.getMonth()+1).padStart(2,'0');
  let y,m;if(typeof v==='number'||/^\d{2,4}\.\d{1,2}$/.test(String(v).trim())){const n=+v;y=Math.floor(n+1e-9);m=Math.round((n-y)*100);if(m>12)m=Math.round((n-y)*10);if(!(m>=1&&m<=12))return null}
  else{const t=String(v==null?'':v).trim().match(/^(\d{2}|\d{4})\s*[-\/년.]\s*(\d{1,2})\s*월?$/);if(!t)return null;y=+t[1];m=+t[2]}
  y%=100;if(m<1||m>12||y<20)return null;return String(y).padStart(2,'0')+'.'+String(m).padStart(2,'0')};
-const monthsOf=()=>[...new Set([..._D.flatMap(r=>Object.keys(r.monthly||{})),..._xm])].sort();
-function nextMo(){const a=monthsOf(),l=a[a.length-1];if(!l)return'27.01';let [y,m]=l.split('.').map(Number);if(++m>12){m=1;y++}return String(y).padStart(2,'0')+'.'+String(m).padStart(2,'0')}
+const monthsOf=()=>{const have=new Set(_ord),extra=[...new Set(_D.flatMap(r=>Object.keys(r.monthly||{})))].filter(k=>!have.has(k)).sort().reverse();return [..._ord.slice().reverse(),...extra]}; /* 최신(엑셀 오른쪽 끝) 열이 왼쪽에 먼저 보이도록 역순 */
+async function loadOrd(){try{const {data}=await sb.from('settings').select('value').eq('key','donor_cols').maybeSingle();_ord=data&&Array.isArray(data.value)?data.value:[]}catch(e){_ord=[]}}
 async function donors(){const {data,error}=await sb.from('donors').select('*').order('id');if(error)return toast(/column|monthly|address|schema/.test(error.message)?'먼저 Supabase에서 후원회원 열 추가 SQL을 실행하세요':error.message);
- _D=data;const mo=monthsOf(),tot=data.reduce((a,r)=>a+(+r.amount||0),0);
+ await loadOrd();_D=data;const mo=monthsOf(),tot=data.reduce((a,r)=>a+(+r.amount||0),0);
  const inp=(k,v,c,id)=>`<input class="${c}" ${id?`id="n_${k}"`:`data-k="${k}"`} value="${esc(k==='phone'?fmtP(v):v)}"${k==='phone'?' data-f="p" inputmode="tel" maxlength="13"':''}${k==='member_type'?' list="mt"':''}>`;
- const mc=(m,v)=>`<td><input class="w-n" data-m="${m}" data-f="m" inputmode="numeric" value="${v?fmtM(v):''}"></td>`;
+ const mc=(m,v)=>`<td><input class="w-n" data-m="${esc(m)}" data-f="m" inputmode="numeric" value="${v?fmtM(v):''}"></td>`;
  $('#view').innerHTML=`<datalist id="mt"><option>정회원</option><option>준회원</option><option>후원회원</option></datalist>
- <div class="bar"><b>후원회원 관리 · 총 ${data.length}명 · 총금액 합계 ${tot.toLocaleString()}원</b><span class="btns"><button class="p" onclick="document.getElementById('xf').click()">📥 엑셀 가져오기</button><input type="file" id="xf" accept=".xlsx,.xls" style="display:none" onchange="impFile(this)"><button onclick="addMonth()">＋ 월 추가</button><button onclick="csvD()">엑셀(CSV) 내려받기</button></span></div><div id="imp"></div>
- <div class="scroll"><table class="g dt"><thead><tr><th>NO</th>${BASE.map(b=>`<th>${b[1]}</th>`).join('')}<th>총금액</th>${mo.map(m=>`<th>${m}</th>`).join('')}<th>비고</th><th></th></tr></thead><tbody>
+ <div class="bar"><b>후원회원 관리 · 총 ${data.length}명 · 총금액 합계 ${tot.toLocaleString()}원</b><span class="btns"><button class="p" onclick="document.getElementById('xf').click()">📥 엑셀 가져오기</button><input type="file" id="xf" accept=".xlsx,.xls" style="display:none" onchange="impFile(this)"><button onclick="csvD()">엑셀(CSV) 내려받기</button></span></div><div id="imp"></div>
+ <div class="scroll"><table class="g dt"><thead><tr><th>NO</th>${BASE.map(b=>`<th>${b[1]}</th>`).join('')}<th>총금액</th>${mo.map(m=>`<th>${esc(m)}</th>`).join('')}<th>비고</th><th></th></tr></thead><tbody>
  <tr class="new"><td>＋</td>${BASE.map(b=>`<td>${inp(b[0],'',b[2],1)}</td>`).join('')}<td class="tot">0</td>${mo.map(m=>mc(m,0)).join('')}<td>${inp('note','','w-m',1)}</td><td><button class="p" onclick="addD()">추가</button></td></tr>
  ${data.map((r,i)=>`<tr data-id="${r.id}"><td>${i+1}</td>${BASE.map(b=>`<td>${inp(b[0],r[b[0]]==null?'':r[b[0]],b[2])}</td>`).join('')}<td class="tot">${fmtM(r.amount)||0}</td>${mo.map(m=>mc(m,(r.monthly||{})[m])).join('')}<td>${inp('note',r.note==null?'':r.note,'w-m')}</td><td style="white-space:nowrap"><button onclick="saveD(this)">저장</button> <button class="d" onclick="del('donors',${r.id})">삭제</button></td></tr>`).join('')}</tbody></table></div>`}
 function rowD(tr,isNew){const o={monthly:{}};[...BASE.map(b=>b[0]),'note'].forEach(k=>{const el=isNew?document.getElementById('n_'+k):tr.querySelector(`[data-k=${k}]`),v=el.value.trim();o[k]=k==='phone'?(fmtP(v)||null):(v||null)});
@@ -80,25 +80,28 @@ function rowD(tr,isNew){const o={monthly:{}};[...BASE.map(b=>b[0]),'note'].forEa
 async function addD(){const o=rowD(document.querySelector('tr.new'),1);if(!o.name)return toast('성명을 입력하세요');const {error}=await sb.from('donors').insert(o);error?toast(error.message):(toast('추가되었습니다'),donors())}
 async function saveD(b){const tr=b.closest('tr'),o=rowD(tr,0);if(!o.name)return toast('성명을 입력하세요');const {error}=await sb.from('donors').update(o).eq('id',tr.dataset.id);error?toast(error.message):(toast('저장되었습니다'),donors())}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.m){const tr=t.closest('tr'),c=tr.querySelector('.tot');if(c)c.textContent=fmtM([...tr.querySelectorAll('[data-m]')].reduce((a,i)=>a+pn(i.value),0))||0}});
-function addMonth(){const v=prompt('추가할 월을 입력하세요 (예: 27.04)',nextMo());if(!v)return;const k=mkey(v);if(!k)return toast('형식이 맞지 않습니다. 예: 27.04');if(!_xm.includes(k))_xm.push(k);donors()}
 function csvD(){const mo=monthsOf();const rows=[['NO','성명','주소','직업','전화번호','회원여부','총금액',...mo,'비고'],..._D.map((r,i)=>[i+1,r.name,r.address,r.job,r.phone,r.member_type,r.amount,...mo.map(m=>(r.monthly||{})[m]==null?'':r.monthly[m]),r.note])].map(r=>r.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(',')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows],{type:'text/csv'}));a.download='후원회원.csv';a.click()}
 const xl=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.'));document.head.appendChild(s)});
 const ct=v=>v==null||v instanceof Date?'':String(v).trim(),kk=r=>(r.name||'').replace(/\s/g,'')+'|'+(r.phone||'').replace(/\D/g,'');
 async function impFile(inp){const f=inp.files[0];inp.value='';if(!f)return;
- try{await xl();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
-  const hi=rows.findIndex((r,i)=>i<20&&r.some(c=>['성명','이름'].includes(String(c).trim())));if(hi<0)return toast('엑셀 첫 줄에서 "성명" 항목을 찾지 못했습니다. 항목 이름이 있는지 확인하세요.');
-  const MAP={'성명':'name','이름':'name','주소':'address','직업':'job','전화번호':'phone','연락처':'phone','휴대폰':'phone','회원여부':'member_type','회원구분':'member_type','총금액':'total','합계':'total','총액':'total','비고':'note'},col={},mcols=[];
-  rows[hi].forEach((h,i)=>{const t=String(h==null?'':h).trim(),k=MAP[t];if(k&&!(k in col))col[k]=i;else{const m=mkey(h);if(m)mcols.push([i,m])}});
+ try{await xl();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+  const nh=h=>String(h==null?'':h).replace(/\s/g,''),hi=rows.findIndex((r,i)=>i<20&&r.some(c=>['성명','이름'].includes(nh(c))));if(hi<0)return toast('엑셀 첫 줄에서 "성명" 항목을 찾지 못했습니다. 항목 이름이 있는지 확인하세요.');
+  const rg=XLSX.utils.decode_range(ws['!ref']||'A1'),hname=i=>{const c=ws[XLSX.utils.encode_cell({r:rg.s.r+hi,c:rg.s.c+i})];return c?String(c.w!=null?c.w:c.v).trim():''};
+  const MAP={'성명':'name','이름':'name','주소':'address','직업':'job','전화번호':'phone','연락처':'phone','휴대폰':'phone','회원여부':'member_type','회원구분':'member_type','총금액':'total','합계':'total','총액':'total','비고':'note','메모':'note'},col={},mcols=[];
+  rows[hi].forEach((h,i)=>{const k=MAP[nh(h)];if(k&&!(k in col))col[k]=i});
+  const used=new Set(Object.values(col));
+  rows[hi].forEach((h,i)=>{if(used.has(i))return;const nm=hname(i);if(!nm)return;if('total' in col){if(i>col.total)mcols.push([i,nm])}else{const m=mkey(h);if(m)mcols.push([i,m])}});
+  const amt=v=>typeof v==='number'?Math.round(v):(/^[\d,.\s원₩-]*$/.test(String(v==null?'':v).trim())?pn(v):0);
   const recs=[];let skip=0;
   for(const r of rows.slice(hi+1)){if(r.every(c=>String(c).trim()===''))continue;const g=k=>k in col?r[col[k]]:'',name=ct(g('name'));if(!name){skip++;continue}
-   const monthly={};mcols.forEach(([i,k])=>{const n=typeof r[i]==='number'?Math.round(r[i]):pn(r[i]);if(n)monthly[k]=(monthly[k]||0)+n});
+   const monthly={};mcols.forEach(([i,k])=>{const n=amt(r[i]);if(n)monthly[k]=(monthly[k]||0)+n});
    let ph=g('phone');ph=typeof ph==='number'?String(ph):ct(ph);if(/^1\d{9}$/.test(ph))ph='0'+ph;
    const x={name,monthly,amount:Object.keys(monthly).length?sumM(monthly):(typeof g('total')==='number'?Math.round(g('total')):pn(g('total')))};
    if('address' in col)x.address=ct(g('address'))||null;if('job' in col)x.job=ct(g('job'))||null;if('phone' in col)x.phone=fmtP(ph)||null;if('member_type' in col)x.member_type=ct(g('member_type'))||null;if('note' in col)x.note=ct(g('note'))||null;recs.push(x)}
-  _imp={recs};const ms=[...new Set(mcols.map(x=>x[1]))].sort();
-  $('#imp').innerHTML=`<div class="impbox"><b>가져올 내용 확인</b><p>${recs.length}명 · 월별 후원금 ${ms.length}개월${ms.length?' ('+ms[0]+' ~ '+ms[ms.length-1]+')':''} · 총금액 합계 ${(fmtM(recs.reduce((a,r)=>a+r.amount,0))||0)}원${skip?` · 성명이 없어 건너뛴 줄 ${skip}개`:''}</p>
-  <div class="scroll"><table class="g" style="min-width:420px"><thead><tr><th>성명</th><th>회원여부</th><th>전화번호</th><th>월 수</th><th>총금액</th></tr></thead><tbody>${recs.slice(0,6).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.member_type||'')}</td><td>${esc(r.phone||'')}</td><td>${Object.keys(r.monthly).length}</td><td>${fmtM(r.amount)||0}</td></tr>`).join('')}</tbody></table></div>${recs.length>6?`<small>… 외 ${recs.length-6}명</small>`:''}
+  const ms=[...new Set(mcols.map(x=>x[1]))];_imp={recs,cols:ms};
+  $('#imp').innerHTML=`<div class="impbox"><b>가져올 내용 확인</b><p>${recs.length}명 · 총금액 오른쪽 열 ${ms.length}개${ms.length?' (최신순: '+ms.slice().reverse().slice(0,4).map(esc).join(', ')+(ms.length>4?' …':'')+')':''} · 총금액 합계 ${(fmtM(recs.reduce((a,r)=>a+r.amount,0))||0)}원${skip?` · 성명이 없어 건너뛴 줄 ${skip}개`:''}</p>
+  <div class="scroll"><table class="g" style="min-width:420px"><thead><tr><th>성명</th><th>회원여부</th><th>전화번호</th><th>열 수</th><th>총금액</th></tr></thead><tbody>${recs.slice(0,6).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.member_type||'')}</td><td>${esc(r.phone||'')}</td><td>${Object.keys(r.monthly).length}</td><td>${fmtM(r.amount)||0}</td></tr>`).join('')}</tbody></table></div>${recs.length>6?`<small>… 외 ${recs.length-6}명</small>`:''}
   <div class="f" style="margin-top:12px"><label><input type="radio" name="im" value="merge" checked> 엑셀 기준으로 갱신 (같은 성명·전화번호는 엑셀 값으로 덮어쓰고, 새 사람은 추가)</label><label><input type="radio" name="im" value="replace"> 기존 명단을 모두 지우고 엑셀 내용으로 교체</label><div><button class="p" onclick="doImp()">가져오기</button> <button onclick="document.getElementById('imp').innerHTML='';_imp=null">취소</button></div></div></div>`}
  catch(e){toast('엑셀을 읽지 못했습니다: '+e.message)}}
 async function doImp(){if(!_imp)return;const mode=document.querySelector('input[name=im]:checked').value,recs=_imp.recs;
@@ -110,7 +113,7 @@ async function doImp(){if(!_imp)return;const mode=document.querySelector('input[
     ups.push(Object.assign({},e,p,{monthly:mm,amount:Object.keys(mm).length?sumM(mm):(r.amount||e.amount||0)}))})}
   for(let i=0;i<ins.length;i+=200){const {error}=await sb.from('donors').insert(ins.slice(i,i+200));if(error)throw error}
   for(let i=0;i<ups.length;i+=200){const {error}=await sb.from('donors').upsert(ups.slice(i,i+200));if(error)throw error}
-  toast(`완료: 새로 추가 ${ins.length}명, 갱신 ${ups.length}명`);_imp=null;donors()}
+  const ec=_imp.cols||[],ord=mode==='replace'?ec:[...ec,..._ord.filter(x=>!ec.includes(x))],{error:oe}=await sb.from('settings').upsert({key:'donor_cols',value:ord});toast(`완료: 새로 추가 ${ins.length}명, 갱신 ${ups.length}명`+(oe?' · 열 순서 저장 실패(설정용 SQL 필요)':''));_imp=null;donors()}
  catch(e){toast('실패: '+e.message)}}
 
 /* ===== 장학생: 엑셀 가져오기 (NO, 성명, 주소, 소속, 전화번호, 금액, 비고) ===== */
