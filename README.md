@@ -1,0 +1,2 @@
+# HEUNGDEOK FC
+흥덕FC장학재단

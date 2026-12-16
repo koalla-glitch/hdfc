@@ -1,0 +1,15 @@
+# OS / 편집기
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+*.swp
+
+# Claude 개인 설정
+.claude/settings.local.json
+
+# 로컬 메모·임시 파일
+*.tmp
+*.bak
+.env
+.env.*
