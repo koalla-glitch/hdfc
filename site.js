@@ -5,7 +5,7 @@ const POPUP={on:true,text:'지금은 (사)청주 흥덕FC 꿈나무 장학회 �
 const SITE={name:'(사)청주흥덕FC 꿈나무 장학회',
  addr:'(28549) 충청북도 청주시 서원구 사북로 87 수빈빌딩 4층',tel:'010-3456-8000',mail:'hong6243@hanmail.net'};
 const MENU=[
- {t:'장학회 소개',s:[['장학회 소개','about-purpose.html'],['이사장 인사말','about-greeting.html'],['함께하는 사람들','about-people.html'],['찾아오시는 길','about-map.html']]},
+ {t:'장학회 소개',s:[['장학회 소개','about-purpose.html'],['이사장 인사말','about-greeting.html'],['함께하는 사람들','about-people.html'],['찾아오시는 길','about-map.html'],['QR코드','qr.html']]},
  {t:'장학사업',u:'program.html'},
  {t:'지원 안내',u:'apply.html'},
  {t:'소식',s:[['공지사항','news.html'],['활동스토리','story.html'],['자료실','archive.html']]}];

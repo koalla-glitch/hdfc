@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QR코드 · (사)청주흥덕FC 꿈나무 장학회</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap"><link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#06361f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="꿈나무 장학회"><script>addEventListener('beforeinstallprompt',function(e){e.preventDefault();window._dp=e})</script>
+<style>.qr{max-width:460px;margin:0 auto;text-align:center}.qr img{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:16px;box-shadow:0 10px 30px -14px rgba(6,54,31,.55)}.qr .wait{padding:60px 0;color:var(--mute)}.qr .url{color:var(--mute);word-break:break-all;margin:14px 0}.qr .bt{display:flex;gap:8px}.qr button{flex:1;min-width:0;white-space:nowrap;font:inherit;font-size:15px;font-weight:700;padding:13px 4px;border-radius:99px;cursor:pointer;border:1.5px solid var(--green);background:var(--green);color:#fff}.qr button.sec{background:none;color:var(--green)}.qr button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}.qr .tip{color:var(--mute);font-size:13.5px;margin-top:12px}#qrMsg{min-height:1.6em;color:var(--green);font-weight:700;font-size:14px;margin-top:8px}</style></head>
+<body data-title="QR코드"><main>
+<section><div class="wrap"><div class="qr card">
+<span class="eyebrow">QR CODE</span><h2 style="margin-bottom:6px">📲 홈페이지 QR코드</h2>
+<p class="lead" style="margin:0 auto 18px;font-size:15.5px">홈페이지를 알리고 싶은 분께 보여 주거나 보내 주세요.<br>휴대폰 카메라로 찍기만 하면 바로 열립니다.</p>
+<div id="qrBox"><div class="wait">QR코드를 만드는 중…</div></div>
+<p class="url" id="qrUrl"></p>
+<div class="bt"><button data-qr="save">🖼️ 저장</button><button data-qr="share">💬 공유</button><button class="sec" data-qr="copy">🔗 주소 복사</button></div>
+<p id="qrMsg" role="status"></p>
+<p class="tip">공유를 누르면 카톡·문자로 QR 그림과 주소를 함께 보낼 수 있어요.</p>
+</div></div></section>
+</main><script src="site.js"></script>
+<script>/* 홈페이지 주소 QR코드: 로고·장학회 이름을 넣은 카드 그림(1080×1350)을 만들어 저장·공유합니다. 교동41회 앱의 QR 칸과 같은 방식입니다. */
+(function(){const URL_='https://koalla-glitch.github.io/hdfc/',FN='흥덕FC_꿈나무장학회_QR.png',box=document.getElementById('qrBox'),msg=t=>{const m=document.getElementById('qrMsg');m.textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>m.textContent='',3000)};let img='';
+ document.getElementById('qrUrl').textContent=URL_;
+ const load=()=>window.QRCode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+ const rr=(g,x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+ const make=async()=>{try{await load();if(document.fonts)await document.fonts.ready;
+  const tmp=document.createElement('div');new QRCode(tmp,{text:URL_,width:640,height:640,colorDark:'#06361f',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+  const src=tmp.querySelector('canvas'),logo=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src='icon-512.png'});
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d'),F='"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  g.fillStyle='#06361f';g.fillRect(0,0,1080,1350);
+  g.fillStyle='#b6f23c';g.fillRect(0,0,1080,14);
+  if(logo){g.save();rr(g,96,92,150,150,34);g.clip();g.drawImage(logo,96,92,150,150);g.restore()}
+  g.textAlign='left';g.fillStyle='rgba(255,255,255,.78)';g.font='700 40px '+F;g.fillText('(사)청주흥덕FC',282,148);
+  g.fillStyle='#fff';g.font='900 84px '+F;g.fillText('꿈나무 장학회',278,236);
+  g.fillStyle='#b6f23c';g.font='700 48px '+F;g.textAlign='center';g.fillText('꿈나무의 첫 골, 우리가 함께!',540,340);
+  g.fillStyle='#fff';rr(g,170,390,740,740,36);g.fill();
+  g.imageSmoothingEnabled=false;g.drawImage(src,220,440,640,640);g.imageSmoothingEnabled=true;
+  if(logo){g.fillStyle='#fff';rr(g,470,690,140,140,30);g.fill();g.save();rr(g,482,702,116,116,24);g.clip();g.drawImage(logo,482,702,116,116);g.restore()}
+  g.fillStyle='#fff';g.font='700 46px '+F;g.fillText('휴대폰 카메라로 찍으면 홈페이지가 열려요',540,1212);
+  g.fillStyle='rgba(255,255,255,.62)';g.font='500 32px '+F;g.fillText(URL_.replace('https://',''),540,1272);
+  img=c.toDataURL('image/png');box.innerHTML='<img alt="(사)청주흥덕FC 꿈나무 장학회 홈페이지 QR코드">';box.firstChild.src=img}
+  catch(e){box.innerHTML='<div class="wait">QR코드 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>'}};
+ make();
+ const blob=()=>fetch(img).then(r=>r.blob());
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-qr]');if(!b)return;const k=b.dataset.qr;
+  try{if(k==='copy'){try{await navigator.clipboard.writeText(URL_);msg('주소를 복사했어요')}catch(x){prompt('주소를 복사하세요',URL_)}}
+  else if(!img)return;
+  else if(k==='save'){const a=document.createElement('a');a.href=URL.createObjectURL(await blob());a.download=FN;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  else if(k==='share'){const f=new File([await blob()],FN,{type:'image/png'}),tx='(사)청주흥덕FC 꿈나무 장학회 홈페이지예요. 눌러서 들어와 주세요!\n'+URL_;
+   if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:'(사)청주흥덕FC 꿈나무 장학회',text:tx});
+   else if(navigator.share)await navigator.share({title:'(사)청주흥덕FC 꿈나무 장학회',text:tx,url:URL_});
+   else{await navigator.clipboard.writeText(URL_);msg('공유 기능이 없어 주소를 복사했어요')}}}catch(x){if(x&&x.name!=='AbortError')console.error(x)}});
+})();</script></body></html>
